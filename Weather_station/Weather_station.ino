@@ -10,8 +10,8 @@
 #include <Adafruit_SSD1306.h>
 
 // WiFi credential
-const char* ssid = "Paolino WiFi";
-const char* pass = "Hekebico348dvk";
+const char* ssid = "PaoloSuperFast";
+const char* pass = "Hekebico348dvk!";
 
 WiFiClient client;
 
