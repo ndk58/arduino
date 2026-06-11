@@ -7,12 +7,17 @@
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include <PubSubClient.h>
 
 // WiFi credentials
 const char* ssid = "PaoloDSL";
 const char* pass = "Hekebico348dvk!";
+const char* mqtt_server = "192.168.178.81";   // IP di Home Assistant
+const int mqtt_port = 1883;
 
-WiFiClient client;
+WiFiClient client;                            // usato per OpenWeatherMap
+WiFiClient espClient;                         // usato per MQTT
+PubSubClient mqttClient(espClient);
 
 // LED pins
 const int ESP_BUILTIN_LED = 2;
@@ -39,6 +44,26 @@ unsigned long lastConnectionTime = millis() - postInterval;
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+
+void reconnectMQTT() {
+  Serial.println("Inizio connessione MQTT...");
+
+  while (!mqttClient.connected()) {
+    Serial.println("Tentativo MQTT...");
+    Serial.print("Stato MQTT: ");
+    Serial.println(mqttClient.state());
+
+    if (mqttClient.connect("ESP8266_Meteo", "paolo", "bqen348dvk")) {
+      Serial.println("MQTT connesso!");
+      publishDiscovery();
+    } else {
+      Serial.print("MQTT fallito, rc=");
+      Serial.println(mqttClient.state());
+      delay(2000);
+    }
+  }
+}
+
 
 void setup() {
   Serial.begin(115200);
@@ -81,10 +106,36 @@ void setup() {
   display.println("WiFi Connected");
   display.display();
 
+  mqttClient.setServer(mqtt_server, mqtt_port);
+  reconnectMQTT();
+
   // OTA
   ArduinoOTA.begin();
 
   text.reserve(JSON_BUFF_DIMENSION);
+}
+
+void publishDiscovery() {
+  // Sensore temperatura attuale
+  mqttClient.publish("homeassistant/sensor/meteo_temp_now/config",
+    "{\"name\":\"Meteo Temp Now\",\"state_topic\":\"meteo/temp_now\","
+    "\"unit_of_measurement\":\"°C\",\"device_class\":\"temperature\","
+    "\"unique_id\":\"meteo_temp_now\"}", true);
+
+  // Sensore temperatura previsione
+  mqttClient.publish("homeassistant/sensor/meteo_temp_later/config",
+    "{\"name\":\"Meteo Temp Later\",\"state_topic\":\"meteo/temp_later\","
+    "\"unit_of_measurement\":\"°C\",\"device_class\":\"temperature\","
+    "\"unique_id\":\"meteo_temp_later\"}", true);
+
+  // Sensori testo meteo
+  mqttClient.publish("homeassistant/sensor/meteo_weather_now/config",
+    "{\"name\":\"Meteo Weather Now\",\"state_topic\":\"meteo/weather_now\","
+    "\"unique_id\":\"meteo_weather_now\"}", true);
+
+  mqttClient.publish("homeassistant/sensor/meteo_weather_later/config",
+    "{\"name\":\"Meteo Weather Later\",\"state_topic\":\"meteo/weather_later\","
+    "\"unique_id\":\"meteo_weather_later\"}", true);
 }
 
 void loop() {
@@ -94,6 +145,11 @@ void loop() {
     lastConnectionTime = millis();
     makeHttpRequest();
   }
+
+  if (!mqttClient.connected()) {
+    reconnectMQTT();
+  }
+  mqttClient.loop();
 }
 
 // HTTP request to OWM
@@ -208,6 +264,11 @@ void parseJson(const String& jsonString) {
   weatherLed(weatherNow, weatherLater, "cloud");
 
   temperatureLed(tempNow, tempLater);
+
+  mqttClient.publish("meteo/temp_now", String(tempNow).c_str());
+  mqttClient.publish("meteo/temp_later", String(tempLater).c_str());
+  mqttClient.publish("meteo/weather_now", weatherNow.c_str());
+  mqttClient.publish("meteo/weather_later", weatherLater.c_str());
 }
 
 // Temperature LED (voluto: NON spegne gli altri)
