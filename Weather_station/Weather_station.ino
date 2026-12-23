@@ -8,12 +8,15 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <PubSubClient.h>
+#include "secrets.h"
 
-// WiFi credentials
-const char* ssid = "PaoloDSL";
-const char* pass = "Hekebico348dvk!";
+// WiFi and MQTT credentials
+const char* ssid = WIFI_SSID;
+const char* pass = WIFI_PASSWORD;
 const char* mqtt_server = "192.168.178.81";   // IP di Home Assistant
 const int mqtt_port = 1883;
+const char* mqtt_user = MQTT_USER;
+const char* mqtt_password = MQTT_PASSWORD;
 
 WiFiClient client;                            // usato per OpenWeatherMap
 WiFiClient espClient;                         // usato per MQTT
@@ -30,7 +33,7 @@ const int cloudsLed = 0;   // D3
 // OpenWeatherMap
 const char server[] = "api.openweathermap.org";
 String nameOfCity = "Nuremberg,DE";
-String apiKey = "4bb5c25772bcf79ccf2f76bd6e474241";
+String apiKey = OPENWEATHER_API_KEY;
 
 // JSON buffer
 #define JSON_BUFF_DIMENSION 12288
@@ -53,7 +56,7 @@ void reconnectMQTT() {
     Serial.print("Stato MQTT: ");
     Serial.println(mqttClient.state());
 
-    if (mqttClient.connect("ESP8266_Meteo", "paolo", "bqen348dvk")) {
+    if (mqttClient.connect("ESP8266_Meteo", mqtt_user, mqtt_password)) {
       Serial.println("MQTT connesso!");
       publishDiscovery();
     } else {
